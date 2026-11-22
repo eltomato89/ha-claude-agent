@@ -121,6 +121,7 @@ async def test_validation(hass: HomeAssistant, aioclient_mock: AiohttpClientMock
         {"kind": "battery", "mode": "charge", "start": now + timedelta(hours=50), "end": now + timedelta(hours=51)},
         {"kind": "service", "start": now + timedelta(hours=1), "domain": "nope", "service": "x"},
         {"kind": "service", "start": now - timedelta(hours=1), "domain": "homeassistant", "service": "update_entity"},
+        {"kind": "agent_run", "start": now + timedelta(minutes=5), "task_id": "x", "note": "loop"},
     ]
     for item in bad:
         try:
@@ -166,3 +167,22 @@ async def test_restore_after_restart(
     assert rt2 is not rt
     assert rt2.battery.mode == "hold"
     assert rt2.scheduler.items[item["id"]]["status"] == "active"
+
+
+async def test_follow_up_run_executes(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    from unittest.mock import AsyncMock, patch
+
+    entry = await _setup(hass, aioclient_mock)
+    rt = entry.runtime_data
+    task_id = next(iter(rt.tasks))
+    item = await rt.scheduler.async_add({"kind": "agent_run", "start": dt_util.utcnow() + timedelta(minutes=20),
+        "task_id": task_id, "note": "Abend-Check"})
+    with patch.object(type(rt), "async_run_task", AsyncMock(return_value={})) as run:
+        freezer.tick(timedelta(minutes=21))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    run.assert_awaited_once()
+    assert run.await_args.kwargs["extra_context"] == "Abend-Check"
+    assert rt.scheduler.items[item["id"]]["status"] == "done"

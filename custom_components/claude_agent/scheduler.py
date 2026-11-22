@@ -52,6 +52,7 @@ STATUS_EXPIRED = "expired"
 STATUS_SKIPPED = "skipped"
 STATUS_OVERRIDDEN = "overridden"
 OPEN_STATUSES = (STATUS_PENDING, STATUS_ACTIVE)
+MIN_FOLLOW_UP_MINUTES = 15
 
 AgentRunCallback = Callable[[str, str | None], Awaitable[Any]]
 NotifyCallback = Callable[[str, str], Awaitable[None]]
@@ -192,6 +193,10 @@ class Scheduler:
         else:
             if start < now - timedelta(minutes=1):
                 raise ScheduleError("start must be in the future")
+            if kind == KIND_AGENT_RUN and start < now + timedelta(minutes=MIN_FOLLOW_UP_MINUTES):
+                raise ScheduleError(
+                    f"follow-up runs must be at least {MIN_FOLLOW_UP_MINUTES} minutes in the future"
+                )
             if kind == KIND_SERVICE:
                 domain, service = item.get("domain"), item.get("service")
                 if not domain or not service:
