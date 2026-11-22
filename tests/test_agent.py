@@ -143,3 +143,74 @@ async def test_query_data_only_read_services(
     results = msgs.requests[1]["messages"][-1]["content"]
     assert not results[0]["is_error"] and "0.25" in results[0]["content"]
     assert results[1]["is_error"]
+
+
+async def test_crash_sets_error_status(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    entry = await _setup(hass, aioclient_mock)
+    rt = entry.runtime_data
+
+    class Boom:
+        async def create(self, **kwargs):
+            raise RuntimeError("kaputt")
+
+    from types import SimpleNamespace
+
+    rt.client = SimpleNamespace(beta=SimpleNamespace(messages=Boom()))
+    result = await rt.async_run_task("Akku-Planung")
+    assert result["status"] == "error"
+    assert "kaputt" in result["error"]
+    assert hass.states.get("sensor.akku_planung_last_run").state == "error"
+    # lock released: a second run is possible
+    result = await rt.async_run_task("Akku-Planung")
+    assert result["status"] == "error"
+
+
+async def test_mcp_tools_snake_case_fields(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Newer mcp releases expose input_schema / is_error instead of camelCase."""
+    from types import SimpleNamespace
+    from unittest.mock import patch
+
+    class SnakeTool(SimpleNamespace):
+        def __getattr__(self, item):  # behave like pydantic: unknown attr -> AttributeError
+            raise AttributeError(item)
+
+    class FakeSession:
+        def __init__(self, *_):
+            self.tools = [
+                SnakeTool(name="ha_get_state", description="get", input_schema={"type": "object", "properties": {"entity_id": {"type": "string"}}}),
+                SnakeTool(name="ha_call_service", description="call", input_schema={"type": "object"}),
+            ]
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return None
+
+        def anthropic_tools(self, allowed):
+            from custom_components.claude_agent.mcp_client import McpSession
+
+            return McpSession.anthropic_tools(self, allowed)
+
+        async def call(self, name, args):
+            return '{"state": "42"}', False
+
+    entry = await _setup(hass, aioclient_mock)
+    rt = entry.runtime_data
+    rt.mcp_url = "http://mcp.test/mcp"
+    client, msgs = fake_client([
+        response([tool_block("ha_get_state", {"entity_id": "sensor.x"})], "tool_use"),
+        response([text_block("ok")], "end_turn"),
+    ])
+    rt.client = client
+    with patch("custom_components.claude_agent.agent.McpSession", FakeSession):
+        result = await rt.async_run_task("Akku-Planung")
+    assert result["status"] == "ok"
+    names = {t["name"] for t in msgs.requests[0]["tools"]}
+    assert "ha_get_state" in names and "ha_call_service" not in names  # no write permission
+    schema = next(t for t in msgs.requests[0]["tools"] if t["name"] == "ha_get_state")["input_schema"]
+    assert schema["properties"]["entity_id"]["type"] == "string"

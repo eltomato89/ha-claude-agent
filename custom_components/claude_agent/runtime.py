@@ -60,6 +60,7 @@ _LOGGER = logging.getLogger(__name__)
 
 MAX_CONTEXT_CHARS_PER_ENTITY = 30_000
 CHAT_HISTORY_MAX_MESSAGES = 60
+RUN_TIMEOUT_SECONDS = 900
 
 BASE_PROMPT = """You are an autonomous home automation agent running inside Home Assistant.
 You act on behalf of the household. You are triggered by automations, on a schedule
@@ -272,20 +273,33 @@ class ClaudeAgentRuntime:
             self.last_runs[task_id] = {"status": "running", "started": dt_util.now().isoformat()}
             async_dispatcher_send(self.hass, f"{SIGNAL_RUN_UPDATED}_{self.entry.entry_id}")
 
-            result = await async_run_agent(
-                self,
-                settings,
-                self._system_prompt(sub, settings.permissions),
-                [
-                    {
-                        "role": "user",
-                        "content": self._run_context_message(
-                            sub, task_id, trigger, extra_context, dry_run
-                        ),
-                    }
-                ],
-                ctx,
-            )
+            try:
+                async with asyncio.timeout(RUN_TIMEOUT_SECONDS):
+                    result = await async_run_agent(
+                        self,
+                        settings,
+                        self._system_prompt(sub, settings.permissions),
+                        [
+                            {
+                                "role": "user",
+                                "content": self._run_context_message(
+                                    sub, task_id, trigger, extra_context, dry_run
+                                ),
+                            }
+                        ],
+                        ctx,
+                    )
+            except TimeoutError:
+                _LOGGER.error("Run %s of %s timed out", run_id, sub.title)
+                result = RunResult(
+                    "error", "", [], {}, 0.0, [], RUN_TIMEOUT_SECONDS,
+                    error=f"timeout after {RUN_TIMEOUT_SECONDS // 60} min",
+                )
+            except Exception as err:
+                _LOGGER.exception("Run %s of %s crashed", run_id, sub.title)
+                result = RunResult(
+                    "error", "", [], {}, 0.0, [], 0.0, error=f"{type(err).__name__}: {err}"
+                )
 
             replaced: list[str] = []
             if (
@@ -373,9 +387,14 @@ class ClaudeAgentRuntime:
             "(it may be read aloud), in the user's language.\n\n"
             + sub.data.get(CONF_PROMPT, "")
         )
-        result = await async_run_agent(
-            self, settings, system, [*history, {"role": "user", "content": user_text}], ctx
-        )
+        try:
+            async with asyncio.timeout(RUN_TIMEOUT_SECONDS):
+                result = await async_run_agent(
+                    self, settings, system, [*history, {"role": "user", "content": user_text}], ctx
+                )
+        except Exception as err:
+            _LOGGER.exception("Chat turn failed")
+            return f"Fehler: {type(err).__name__}: {err}"
         if result.status in ("ok", "max_turns"):
             self._chats[conversation_id] = result.messages[-CHAT_HISTORY_MAX_MESSAGES:]
             while self._chats[conversation_id] and not (

@@ -21,6 +21,15 @@ class McpError(Exception):
     """Raised when the MCP server cannot be used."""
 
 
+def _field(obj: Any, *names: str) -> Any:
+    """Read a field that is camelCase in mcp 1.x and snake_case in newer releases."""
+    for name in names:
+        value = getattr(obj, name, None)
+        if value is not None:
+            return value
+    return None
+
+
 def is_write_tool(name: str) -> bool:
     """Heuristic: does this ha-mcp tool change state?"""
     lowered = name.lower()
@@ -94,7 +103,8 @@ class McpSession:
                 {
                     "name": tool.name,
                     "description": (tool.description or "")[:4000],
-                    "input_schema": tool.inputSchema or {"type": "object", "properties": {}},
+                    "input_schema": _field(tool, "inputSchema", "input_schema")
+                    or {"type": "object", "properties": {}},
                 }
             )
         return out
@@ -109,7 +119,7 @@ class McpSession:
                 parts.append(text)
             else:
                 parts.append(json.dumps(block.model_dump(mode="json"), default=str))
-        structured = getattr(result, "structuredContent", None)
+        structured = _field(result, "structuredContent", "structured_content")
         if not parts and structured is not None:
             parts.append(json.dumps(structured, default=str))
         text = "\n".join(parts) or "(empty result)"
@@ -119,4 +129,4 @@ class McpSession:
                 + f"\n... [result cut at {MAX_RESULT_CHARS} of {len(text)} characters;"
                 " query more specifically, e.g. a single entity or a template]"
             )
-        return text, bool(result.isError)
+        return text, bool(_field(result, "isError", "is_error"))
