@@ -1,0 +1,41 @@
+run_task:
+  fields:
+    task:
+      required: true
+      example: "Akku-Planung"
+      selector:
+        text:
+    extra_context:
+      example: "Morgen ist niemand zu Hause."
+      selector:
+        text:
+          multiline: true
+    dry_run:
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: claude_agent
+cancel_scheduled:
+  fields:
+    id:
+      selector:
+        text:
+    task:
+      selector:
+        text:
+    all:
+      default: false
+      selector:
+        boolean:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: claude_agent
+clear_battery_override:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: claude_agent

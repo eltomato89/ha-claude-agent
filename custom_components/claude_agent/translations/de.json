@@ -1,0 +1,272 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Claude Agent",
+        "description": "Anthropic API-Key (console.anthropic.com)",
+        "data": {
+          "api_key": "API-Key"
+        }
+      },
+      "settings": {
+        "title": "Einstellungen",
+        "data": {
+          "mcp_url": "ha-mcp URL",
+          "evcc_url": "EVCC URL",
+          "model": "Standardmodell",
+          "effort": "Standard-Effort",
+          "notify_targets": "Benachrichtigungsziele",
+          "blocked_entities": "Gesperrte Entitäten (Akku/Wechselrichter)",
+          "refusal_fallback": "Fallback-Modell bei Ablehnung"
+        },
+        "data_description": {
+          "mcp_url": "z.B. http://homeassistant.local:9583/private_… (aus dem ha-mcp Add-on Log)",
+          "evcc_url": "z.B. http://evcc.local:7070 – leer = Akkumodus wird nur simuliert",
+          "notify_targets": "notify-Dienste, z.B. mobile_app_mein_handy",
+          "blocked_entities": "Diese Entitäten darf der Agent nie direkt ändern (Akku läuft nur über EVCC)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Ungültiger API-Key",
+      "cannot_connect": "Keine Verbindung",
+      "unknown": "Unerwarteter Fehler"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Einstellungen",
+        "data": {
+          "mcp_url": "ha-mcp URL",
+          "evcc_url": "EVCC URL",
+          "model": "Standardmodell",
+          "effort": "Standard-Effort",
+          "notify_targets": "Benachrichtigungsziele",
+          "blocked_entities": "Gesperrte Entitäten (Akku/Wechselrichter)",
+          "refusal_fallback": "Fallback-Modell bei Ablehnung"
+        },
+        "data_description": {
+          "mcp_url": "z.B. http://homeassistant.local:9583/private_… (aus dem ha-mcp Add-on Log)",
+          "evcc_url": "z.B. http://evcc.local:7070 – leer = Akkumodus wird nur simuliert",
+          "notify_targets": "notify-Dienste, z.B. mobile_app_mein_handy",
+          "blocked_entities": "Diese Entitäten darf der Agent nie direkt ändern (Akku läuft nur über EVCC)"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "task": {
+      "initiate_flow": {
+        "user": "Aufgabe hinzufügen",
+        "reconfigure": "Bearbeiten"
+      },
+      "entry_type": "Aufgabe",
+      "step": {
+        "user": {
+          "title": "Aufgabe",
+          "data": {
+            "name": "Name",
+            "prompt": "Aufgabe / Prompt",
+            "permissions": "Berechtigungen",
+            "context_entities": "Kontext-Entitäten",
+            "model": "Modell",
+            "effort": "Effort",
+            "max_turns": "Max. Runden",
+            "max_tokens": "Max. Tokens pro Antwort",
+            "dry_run": "Testmodus (nichts ausführen)",
+            "replace_plans": "Neue Runs ersetzen offene Planung",
+            "tool_allow": "ha-mcp Tools erlauben (Muster)",
+            "tool_deny": "ha-mcp Tools sperren (Muster)"
+          },
+          "data_description": {
+            "context_entities": "Zustand + Attribute werden bei jedem Run mitgegeben (z.B. Tibber-Preis, Solcast, Wetter)",
+            "tool_allow": "Glob-Muster, z.B. ha_call_service"
+          }
+        },
+        "reconfigure": {
+          "title": "Aufgabe",
+          "data": {
+            "prompt": "Aufgabe / Prompt",
+            "permissions": "Berechtigungen",
+            "context_entities": "Kontext-Entitäten",
+            "model": "Modell",
+            "effort": "Effort",
+            "max_turns": "Max. Runden",
+            "max_tokens": "Max. Tokens pro Antwort",
+            "dry_run": "Testmodus (nichts ausführen)",
+            "replace_plans": "Neue Runs ersetzen offene Planung",
+            "tool_allow": "ha-mcp Tools erlauben (Muster)",
+            "tool_deny": "ha-mcp Tools sperren (Muster)"
+          },
+          "data_description": {
+            "context_entities": "Zustand + Attribute werden bei jedem Run mitgegeben (z.B. Tibber-Preis, Solcast, Wetter)",
+            "tool_allow": "Glob-Muster, z.B. ha_call_service"
+          }
+        }
+      },
+      "abort": {
+        "entry_not_loaded": "Integration ist nicht geladen",
+        "reconfigure_successful": "Gespeichert"
+      }
+    },
+    "conversation": {
+      "initiate_flow": {
+        "user": "Assist-Agent hinzufügen",
+        "reconfigure": "Bearbeiten"
+      },
+      "entry_type": "Assist-Agent",
+      "step": {
+        "user": {
+          "title": "Assist-Agent",
+          "data": {
+            "name": "Name",
+            "prompt": "Zusätzliche Anweisungen",
+            "permissions": "Berechtigungen",
+            "model": "Modell",
+            "effort": "Effort",
+            "max_turns": "Max. Runden",
+            "max_tokens": "Max. Tokens pro Antwort",
+            "tool_allow": "ha-mcp Tools erlauben (Muster)",
+            "tool_deny": "ha-mcp Tools sperren (Muster)"
+          },
+          "data_description": {}
+        },
+        "reconfigure": {
+          "title": "Assist-Agent",
+          "data": {
+            "prompt": "Zusätzliche Anweisungen",
+            "permissions": "Berechtigungen",
+            "model": "Modell",
+            "effort": "Effort",
+            "max_turns": "Max. Runden",
+            "max_tokens": "Max. Tokens pro Antwort",
+            "tool_allow": "ha-mcp Tools erlauben (Muster)",
+            "tool_deny": "ha-mcp Tools sperren (Muster)"
+          },
+          "data_description": {}
+        }
+      },
+      "abort": {
+        "entry_not_loaded": "Integration ist nicht geladen",
+        "reconfigure_successful": "Gespeichert"
+      }
+    }
+  },
+  "selector": {
+    "permissions": {
+      "options": {
+        "read": "Lesen (ha-mcp)",
+        "write": "Direkt steuern (ha-mcp Services)",
+        "schedule": "Aktionen planen",
+        "battery": "Akkumodus planen (EVCC)",
+        "notify": "Benachrichtigen"
+      }
+    },
+    "effort": {
+      "options": {
+        "default": "Standard",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "akkumodus": {
+        "name": "Akkumodus",
+        "state": {
+          "auto": "Auto (EVCC)",
+          "normal": "Normal",
+          "hold": "Entladesperre",
+          "charge": "Netzladen"
+        }
+      }
+    },
+    "switch": {
+      "actions_enabled": {
+        "name": "Agent darf handeln"
+      }
+    },
+    "sensor": {
+      "next_action": {
+        "name": "Nächste Aktion"
+      },
+      "open_plan": {
+        "name": "Offene Planung"
+      },
+      "last_run": {
+        "name": "Letzter Run"
+      }
+    },
+    "calendar": {
+      "plan": {
+        "name": "Planung"
+      }
+    },
+    "button": {
+      "run_now": {
+        "name": "Jetzt ausführen"
+      }
+    }
+  },
+  "services": {
+    "run_task": {
+      "name": "Aufgabe ausführen",
+      "description": "Startet einen Agent-Run einer Aufgabe.",
+      "fields": {
+        "task": {
+          "name": "Aufgabe",
+          "description": "Name der Aufgabe"
+        },
+        "extra_context": {
+          "name": "Zusatzkontext",
+          "description": "Zusätzliche Information für diesen Run"
+        },
+        "dry_run": {
+          "name": "Testmodus",
+          "description": "Nichts ausführen, nur planen"
+        },
+        "config_entry_id": {
+          "name": "Eintrag",
+          "description": "Nur bei mehreren Einträgen nötig"
+        }
+      }
+    },
+    "cancel_scheduled": {
+      "name": "Planung abbrechen",
+      "description": "Bricht geplante Aktionen ab.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "ID der Aktion"
+        },
+        "task": {
+          "name": "Aufgabe",
+          "description": "Alle offenen Aktionen dieser Aufgabe"
+        },
+        "all": {
+          "name": "Alle",
+          "description": "Alle offenen Aktionen"
+        },
+        "config_entry_id": {
+          "name": "Eintrag",
+          "description": "Nur bei mehreren Einträgen nötig"
+        }
+      }
+    },
+    "clear_battery_override": {
+      "name": "Akku an EVCC zurückgeben",
+      "description": "Setzt den Akkumodus auf Auto.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Eintrag",
+          "description": "Nur bei mehreren Einträgen nötig"
+        }
+      }
+    }
+  }
+}

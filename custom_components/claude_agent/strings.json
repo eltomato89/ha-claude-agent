@@ -1,0 +1,272 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Claude Agent",
+        "description": "Anthropic API key (console.anthropic.com)",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "mcp_url": "ha-mcp URL",
+          "evcc_url": "EVCC URL",
+          "model": "Default model",
+          "effort": "Default effort",
+          "notify_targets": "Notification targets",
+          "blocked_entities": "Blocked entities (battery/inverter)",
+          "refusal_fallback": "Fallback model on refusal"
+        },
+        "data_description": {
+          "mcp_url": "e.g. http://homeassistant.local:9583/private_… (from the ha-mcp add-on log)",
+          "evcc_url": "e.g. http://evcc.local:7070 – empty = battery mode is only simulated",
+          "notify_targets": "notify services, e.g. mobile_app_my_phone",
+          "blocked_entities": "The agent may never change these directly (battery goes through EVCC only)"
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Invalid API key",
+      "cannot_connect": "Cannot connect",
+      "unknown": "Unexpected error"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "mcp_url": "ha-mcp URL",
+          "evcc_url": "EVCC URL",
+          "model": "Default model",
+          "effort": "Default effort",
+          "notify_targets": "Notification targets",
+          "blocked_entities": "Blocked entities (battery/inverter)",
+          "refusal_fallback": "Fallback model on refusal"
+        },
+        "data_description": {
+          "mcp_url": "e.g. http://homeassistant.local:9583/private_… (from the ha-mcp add-on log)",
+          "evcc_url": "e.g. http://evcc.local:7070 – empty = battery mode is only simulated",
+          "notify_targets": "notify services, e.g. mobile_app_my_phone",
+          "blocked_entities": "The agent may never change these directly (battery goes through EVCC only)"
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "task": {
+      "initiate_flow": {
+        "user": "Add task",
+        "reconfigure": "Edit"
+      },
+      "entry_type": "Task",
+      "step": {
+        "user": {
+          "title": "Task",
+          "data": {
+            "name": "Name",
+            "prompt": "Task / prompt",
+            "permissions": "Permissions",
+            "context_entities": "Context entities",
+            "model": "Model",
+            "effort": "Effort",
+            "max_turns": "Max turns",
+            "max_tokens": "Max tokens per response",
+            "dry_run": "Dry run (execute nothing)",
+            "replace_plans": "New runs replace open plans",
+            "tool_allow": "Allow ha-mcp tools (patterns)",
+            "tool_deny": "Deny ha-mcp tools (patterns)"
+          },
+          "data_description": {
+            "context_entities": "State + attributes are passed on every run (e.g. Tibber price, Solcast, weather)",
+            "tool_allow": "Glob patterns, e.g. ha_call_service"
+          }
+        },
+        "reconfigure": {
+          "title": "Task",
+          "data": {
+            "prompt": "Task / prompt",
+            "permissions": "Permissions",
+            "context_entities": "Context entities",
+            "model": "Model",
+            "effort": "Effort",
+            "max_turns": "Max turns",
+            "max_tokens": "Max tokens per response",
+            "dry_run": "Dry run (execute nothing)",
+            "replace_plans": "New runs replace open plans",
+            "tool_allow": "Allow ha-mcp tools (patterns)",
+            "tool_deny": "Deny ha-mcp tools (patterns)"
+          },
+          "data_description": {
+            "context_entities": "State + attributes are passed on every run (e.g. Tibber price, Solcast, weather)",
+            "tool_allow": "Glob patterns, e.g. ha_call_service"
+          }
+        }
+      },
+      "abort": {
+        "entry_not_loaded": "Integration is not loaded",
+        "reconfigure_successful": "Saved"
+      }
+    },
+    "conversation": {
+      "initiate_flow": {
+        "user": "Add Assist agent",
+        "reconfigure": "Edit"
+      },
+      "entry_type": "Assist agent",
+      "step": {
+        "user": {
+          "title": "Assist agent",
+          "data": {
+            "name": "Name",
+            "prompt": "Additional instructions",
+            "permissions": "Permissions",
+            "model": "Model",
+            "effort": "Effort",
+            "max_turns": "Max turns",
+            "max_tokens": "Max tokens per response",
+            "tool_allow": "Allow ha-mcp tools (patterns)",
+            "tool_deny": "Deny ha-mcp tools (patterns)"
+          },
+          "data_description": {}
+        },
+        "reconfigure": {
+          "title": "Assist agent",
+          "data": {
+            "prompt": "Additional instructions",
+            "permissions": "Permissions",
+            "model": "Model",
+            "effort": "Effort",
+            "max_turns": "Max turns",
+            "max_tokens": "Max tokens per response",
+            "tool_allow": "Allow ha-mcp tools (patterns)",
+            "tool_deny": "Deny ha-mcp tools (patterns)"
+          },
+          "data_description": {}
+        }
+      },
+      "abort": {
+        "entry_not_loaded": "Integration is not loaded",
+        "reconfigure_successful": "Saved"
+      }
+    }
+  },
+  "selector": {
+    "permissions": {
+      "options": {
+        "read": "Read (ha-mcp)",
+        "write": "Control directly (ha-mcp services)",
+        "schedule": "Schedule actions",
+        "battery": "Plan battery mode (EVCC)",
+        "notify": "Notify"
+      }
+    },
+    "effort": {
+      "options": {
+        "default": "Default",
+        "low": "low",
+        "medium": "medium",
+        "high": "high",
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "akkumodus": {
+        "name": "Battery mode",
+        "state": {
+          "auto": "Auto (EVCC)",
+          "normal": "Normal",
+          "hold": "Hold",
+          "charge": "Grid charge"
+        }
+      }
+    },
+    "switch": {
+      "actions_enabled": {
+        "name": "Agent may act"
+      }
+    },
+    "sensor": {
+      "next_action": {
+        "name": "Next action"
+      },
+      "open_plan": {
+        "name": "Open plan"
+      },
+      "last_run": {
+        "name": "Last run"
+      }
+    },
+    "calendar": {
+      "plan": {
+        "name": "Plan"
+      }
+    },
+    "button": {
+      "run_now": {
+        "name": "Run now"
+      }
+    }
+  },
+  "services": {
+    "run_task": {
+      "name": "Run task",
+      "description": "Starts an agent run of a task.",
+      "fields": {
+        "task": {
+          "name": "Task",
+          "description": "Task name"
+        },
+        "extra_context": {
+          "name": "Extra context",
+          "description": "Additional information for this run"
+        },
+        "dry_run": {
+          "name": "Dry run",
+          "description": "Plan only, execute nothing"
+        },
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "Only needed with several entries"
+        }
+      }
+    },
+    "cancel_scheduled": {
+      "name": "Cancel planned actions",
+      "description": "Cancels planned actions.",
+      "fields": {
+        "id": {
+          "name": "ID",
+          "description": "Action id"
+        },
+        "task": {
+          "name": "Task",
+          "description": "All open actions of this task"
+        },
+        "all": {
+          "name": "All",
+          "description": "All open actions"
+        },
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "Only needed with several entries"
+        }
+      }
+    },
+    "clear_battery_override": {
+      "name": "Return battery to EVCC",
+      "description": "Sets the battery mode to auto.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "Only needed with several entries"
+        }
+      }
+    }
+  }
+}

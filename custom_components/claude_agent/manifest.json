@@ -1,0 +1,13 @@
+{
+  "domain": "claude_agent",
+  "name": "Claude Agent",
+  "codeowners": ["@eltomato89"],
+  "config_flow": true,
+  "dependencies": ["conversation", "persistent_notification"],
+  "documentation": "https://github.com/eltomato89/ha-claude-agent",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/eltomato89/ha-claude-agent/issues",
+  "requirements": ["anthropic>=0.100.0", "mcp>=1.25.0"],
+  "version": "0.1.0"
+}
