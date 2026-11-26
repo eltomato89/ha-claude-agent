@@ -14,6 +14,7 @@ import httpx
 
 from homeassistant.config_entries import ConfigEntry, ConfigSubentry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.httpx_client import create_async_httpx_client, get_async_client
 from homeassistant.util import dt as dt_util
@@ -53,6 +54,7 @@ from .const import (
     SUBENTRY_CONVERSATION,
     SUBENTRY_TASK,
 )
+from .history import RunHistory, extract_headline
 from .scheduler import Scheduler
 from .tools import RunContext
 
@@ -79,7 +81,11 @@ Rules:
 - Only notify the user when it is useful; one concise message instead of many.
 - Write all user-facing text (notifications, reasons, final summary) in the language
   of the task description.
-- Finish with a short summary of what you found, decided and planned."""
+- Finish with a short summary of what you found, decided and planned. The FIRST LINE of
+  the summary must be one plain sentence (max. 200 characters, no markdown) stating your
+  decision and its main reason, e.g. "Kein Netzladen: Ersparnis nur ca. 0,12 € (< 0,30 €)"
+  or "Netzladen 03:00–04:00 geplant, Ersparnis ca. 0,45 €". It is shown to the user as the
+  headline of this run."""
 
 
 def _short_state(hass: HomeAssistant, entity_id: str) -> dict[str, Any]:
@@ -122,8 +128,14 @@ class ClaudeAgentRuntime:
             hass, entry.entry_id, opts.get(CONF_EVCC_URL) or None, self._on_evcc_error
         )
         self.scheduler = Scheduler(
-            hass, entry.entry_id, self.battery, self._run_from_schedule, self.async_notify
+            hass,
+            entry.entry_id,
+            self.battery,
+            self._run_from_schedule,
+            self.async_notify,
+            self.log_event,
         )
+        self.history = RunHistory(hass, entry.entry_id)
         self.last_runs: dict[str, dict[str, Any]] = {}
         self._task_locks: dict[str, asyncio.Lock] = {}
         self._chats: dict[str, list[Any]] = {}
@@ -147,12 +159,15 @@ class ClaudeAgentRuntime:
                 http_client=get_async_client(self.hass),
             )
         )
+        await self.history.async_load()
+        self.last_runs = self.history.latest_by_task()
         await self.scheduler.async_load()
 
     async def async_unload(self) -> None:
         """Stop timers and give the battery back to EVCC."""
         await self.scheduler.async_unload()
         await self.battery.async_shutdown()
+        await self.history.async_flush()
 
     # ---------------------------------------------------------------- tasks
 
@@ -270,7 +285,15 @@ class ClaudeAgentRuntime:
                 permissions=settings.permissions,
                 dry_run=dry_run,
             )
-            self.last_runs[task_id] = {"status": "running", "started": dt_util.now().isoformat()}
+            started = dt_util.now().isoformat()
+            self.last_runs[task_id] = {
+                "status": "running",
+                "headline": "Läuft …",
+                "started": started,
+                "trigger": trigger,
+                "task": sub.title,
+                "task_id": task_id,
+            }
             async_dispatcher_send(self.hass, f"{SIGNAL_RUN_UPDATED}_{self.entry.entry_id}")
 
             try:
@@ -314,7 +337,14 @@ class ClaudeAgentRuntime:
                         )
 
             summary = self._summarize(result, ctx, replaced, settings.model)
+            summary.update(started=started, trigger=trigger, task_id=task_id)
             self.last_runs[task_id] = summary
+            self.history.add(summary)
+            self.log_event(
+                f"{sub.title}: {summary['headline']}"
+                + (" (Testmodus)" if dry_run else ""),
+                self._last_run_entity_id(task_id),
+            )
             async_dispatcher_send(self.hass, f"{SIGNAL_RUN_UPDATED}_{self.entry.entry_id}")
             self.hass.bus.async_fire(
                 EVENT_RUN_FINISHED,
@@ -336,12 +366,16 @@ class ClaudeAgentRuntime:
         return {
             "run_id": ctx.run_id,
             "task": ctx.task_name,
+            "headline": extract_headline(result.text, result.status, result.error),
             "status": result.status,
             "error": result.error,
             "dry_run": ctx.dry_run,
             "summary": result.text,
             "planned": [
-                {k: v for k, v in i.items() if k in ("id", "kind", "mode", "start", "end", "domain", "service", "target", "data", "reason", "status")}
+                {
+                    **{k: v for k, v in i.items() if k in ("id", "kind", "mode", "start", "end", "domain", "service", "target", "data", "reason", "status")},
+                    "description": Scheduler.describe(i),
+                }
                 for i in ctx.planned
             ],
             "replaced": replaced,
@@ -429,6 +463,23 @@ class ClaudeAgentRuntime:
             return True
         payload = json.dumps(arguments, default=str)
         return not any(entity in payload for entity in self.blocked_entities)
+
+    def _last_run_entity_id(self, task_id: str) -> str | None:
+        return er.async_get(self.hass).async_get_entity_id(
+            "sensor", DOMAIN, f"{task_id}_last_run"
+        )
+
+    @callback
+    def log_event(self, message: str, entity_id: str | None = None) -> None:
+        """Write an entry to the Home Assistant logbook (Aktivität)."""
+        if "logbook" not in self.hass.config.components:
+            _LOGGER.info("%s", message)
+            return
+        from homeassistant.components.logbook import async_log_entry  # noqa: PLC0415
+
+        async_log_entry(
+            self.hass, "Claude Agent", message, domain=DOMAIN, entity_id=entity_id
+        )
 
     async def async_notify(self, title: str, message: str, priority: str = "normal") -> None:
         """Push to the configured companion apps (fallback: persistent notification)."""

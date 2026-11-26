@@ -24,7 +24,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up sensors."""
     runtime: ClaudeAgentRuntime = entry.runtime_data
-    async_add_entities([NextActionSensor(entry), OpenPlanSensor(entry)])
+    async_add_entities([NextActionSensor(entry), OpenPlanSensor(entry), ActivitySensor(entry)])
     for sid, sub in runtime.tasks.items():
         async_add_entities([LastRunSensor(entry, sub)], config_subentry_id=sid)
 
@@ -115,14 +115,51 @@ class LastRunSensor(SensorEntity):
 
     @property
     def native_value(self) -> str | None:
+        """The decision of the last run (one line), not just ok/error."""
         run = self.runtime.last_runs.get(self._task_id)
-        return run["status"] if run else None
+        if not run:
+            return None
+        return (run.get("headline") or run.get("status") or "")[:255]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         run = self.runtime.last_runs.get(self._task_id) or {}
-        attrs = {k: v for k, v in run.items() if k not in ("tool_calls",)}
+        attrs = {k: v for k, v in run.items() if k not in ("tool_calls", "headline")}
         if "summary" in attrs and attrs["summary"]:
             attrs["summary"] = attrs["summary"][:3000]
         attrs["tool_call_count"] = len(run.get("tool_calls", []))
         return attrs
+
+
+class ActivitySensor(ClaudeAgentEntity, SensorEntity):
+    """Time of the latest run; the last runs with their decisions are in `runs`."""
+
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_icon = "mdi:history"
+
+    def __init__(self, entry: ConfigEntry) -> None:
+        super().__init__(entry, "activity")
+
+    async def async_added_to_hass(self) -> None:
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                f"{SIGNAL_RUN_UPDATED}_{self._entry.entry_id}",
+                self.async_write_ha_state,
+            )
+        )
+
+    @property
+    def native_value(self) -> datetime | None:
+        runs = self.runtime.history.runs
+        return dt_util.parse_datetime(runs[-1]["finished"]) if runs else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        runs = self.runtime.history.runs
+        last = runs[-1] if runs else {}
+        return {
+            "last_task": last.get("task"),
+            "last_decision": last.get("headline"),
+            "runs": self.runtime.history.recent(15),
+        }

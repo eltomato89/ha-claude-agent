@@ -115,13 +115,34 @@ Berechtigungen `read` und `notify`, Modell z.B. `claude-haiku-5-5`, Effort `low`
 |---|---|
 | `select.claude_agent_akkumodus` | auto / normal / hold / charge. Der einzige Ort, an dem in HA der Akkumodus gesetzt wird |
 | `switch.claude_agent_agent_darf_handeln` | Kill-Switch |
-| `calendar.claude_agent_planung` | Alle geplanten und vergangenen Aktionen, mit Begründung |
+| `calendar.claude_agent_planung` | Alle geplanten und vergangenen Aktionen mit Begründung, dazu jeder Run mit seiner Entscheidung |
 | `sensor.claude_agent_nachste_aktion` | Zeitpunkt der nächsten Aktion |
 | `sensor.claude_agent_offene_planung` | Anzahl offener Aktionen, Details in den Attributen |
-| `sensor.<task>_letzter_run` | Status des letzten Runs, mit Zusammenfassung, Plan, Tokens und Kosten |
+| `sensor.<task>_letzte_entscheidung` | Entscheidung des letzten Runs als Klartext. In den Attributen: vollständige Zusammenfassung, Plan, Benachrichtigungen, Kosten |
+| `sensor.claude_agent_letzte_aktivitat` | Zeitpunkt des letzten Runs. Im Attribut `runs` stehen die letzten 15 Runs mit ihren Entscheidungen |
 | `button.<task>_jetzt_ausfuhren` | Startet den Run sofort |
 
 Die genauen Entity-IDs hängen von deiner HA-Sprache ab.
+
+## Nachvollziehen, was der Agent getan hat
+
+- **Logbuch / Aktivität:** Jeder Run schreibt seine Entscheidung ins HA-Logbuch, z.B. „Batterie aus Netz laden: Kein Netzladen: Ersparnis nur ca. 0,12 € (< 0,30 €)“. Ebenso jede ausgeführte, übersprungene, übersteuerte oder fehlgeschlagene Aktion. Zu sehen unter **Logbuch** oder im Aktivitäts-Tab der Entität.
+- **Kalender „Planung“:** Zeigt geplante Aktionen und jeden vergangenen Run mit seiner Entscheidung. Ein Klick auf den Termin öffnet die vollständige Begründung.
+- **Verlauf über Neustarts:** Die letzten 100 Runs werden gespeichert und überstehen einen Neustart von HA.
+
+Dashboard-Karte (Markdown) mit den letzten Entscheidungen:
+
+```yaml
+type: markdown
+title: Claude Agent
+content: >
+  {% for r in state_attr('sensor.claude_agent_letzte_aktivitat', 'runs') or [] %}
+  **{{ as_timestamp(r.time) | timestamp_custom('%d.%m. %H:%M') }}** · {{ r.task }}{{ ' (Test)' if r.dry_run }}
+
+  {{ r.decision }}{% if r.planned %} → {{ r.planned | join(', ') }}{% endif %}
+
+  {% endfor %}
+```
 
 ## Dienste
 

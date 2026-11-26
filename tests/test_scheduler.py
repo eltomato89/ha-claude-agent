@@ -186,3 +186,25 @@ async def test_follow_up_run_executes(
     run.assert_awaited_once()
     assert run.await_args.kwargs["extra_context"] == "Abend-Check"
     assert rt.scheduler.items[item["id"]]["status"] == "done"
+
+
+async def test_executed_actions_go_to_logbook(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, freezer: FrozenDateTimeFactory
+) -> None:
+    from unittest.mock import patch
+
+    entry = await _setup(hass, aioclient_mock)
+    rt = entry.runtime_data
+    hass.config.components.add("logbook")
+    now = dt_util.utcnow()
+    with patch("homeassistant.components.logbook.async_log_entry") as log_entry:
+        await rt.scheduler.async_add({"kind": "battery", "mode": "charge", "start": now,
+            "end": now + timedelta(minutes=30), "reason": "günstig"})
+        await hass.async_block_till_done()
+        freezer.tick(timedelta(minutes=31))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    messages = [c.args[2] for c in log_entry.call_args_list]
+    assert any(m.startswith("Gestartet: Akku charge") and m.endswith("günstig") for m in messages)
+    assert any(m.startswith("Beendet: Akku charge") for m in messages)
+    assert all(c.kwargs["entity_id"] == "select.claude_agent_akkumodus" for c in log_entry.call_args_list)

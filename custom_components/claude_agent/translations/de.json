@@ -199,7 +199,10 @@
         "name": "Offene Planung"
       },
       "last_run": {
-        "name": "Letzter Run"
+        "name": "Letzte Entscheidung"
+      },
+      "activity": {
+        "name": "Letzte Aktivität"
       }
     },
     "calendar": {

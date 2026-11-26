@@ -11,7 +11,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .const import SIGNAL_SCHEDULE_UPDATED
+from .const import SIGNAL_RUN_UPDATED, SIGNAL_SCHEDULE_UPDATED
 from .entity import ClaudeAgentEntity
 from .scheduler import STATUS_CANCELLED
 
@@ -49,6 +49,13 @@ class PlanCalendar(ClaudeAgentEntity, CalendarEntity):
                 self.async_write_ha_state,
             )
         )
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                f"{SIGNAL_RUN_UPDATED}_{self._entry.entry_id}",
+                self.async_write_ha_state,
+            )
+        )
 
     def _events(self, include_cancelled: bool = False) -> list[CalendarEvent]:
         events = []
@@ -75,6 +82,34 @@ class PlanCalendar(ClaudeAgentEntity, CalendarEntity):
             )
         return events
 
+    def _run_events(self) -> list[CalendarEvent]:
+        """Finished agent runs with their decision."""
+        events = []
+        for run in self.runtime.history.runs:
+            start = dt_util.parse_datetime(run.get("started") or run.get("finished") or "")
+            if start is None:
+                continue
+            start = dt_util.as_local(start)
+            details = [run.get("summary") or run.get("error") or ""]
+            for p in run.get("planned", []):
+                details.append(f"Geplant: {p.get('description') or p.get('kind')} – {p.get('reason') or ''}")
+            if run.get("notifications"):
+                details.append("Benachrichtigt: " + "; ".join(n.get("title", "") for n in run["notifications"]))
+            details.append(
+                f"Status: {run.get('status')} · Kosten: {run.get('cost_usd')} $ · Auslöser: {run.get('trigger')}"
+            )
+            events.append(
+                CalendarEvent(
+                    start=start,
+                    end=start + POINT_DURATION,
+                    summary=f"Claude: {run.get('headline') or run.get('status')}"
+                    + (" (Test)" if run.get("dry_run") else ""),
+                    description="\n".join(d for d in details if d),
+                    uid=f"run-{run.get('run_id')}",
+                )
+            )
+        return events
+
     @property
     def event(self) -> CalendarEvent | None:
         now = dt_util.now()
@@ -84,6 +119,5 @@ class PlanCalendar(ClaudeAgentEntity, CalendarEntity):
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
-        return [
-            e for e in self._events(include_cancelled=True) if e.end > start_date and e.start < end_date
-        ]
+        events = self._events(include_cancelled=True) + self._run_events()
+        return [e for e in events if e.end > start_date and e.start < end_date]

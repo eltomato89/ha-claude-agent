@@ -43,9 +43,16 @@ async def test_run_plans_battery_and_replaces_old_plan(
         response([text_block("Akku lädt morgen 1h aus dem Netz.")], "end_turn"),
     ])
     rt.client = client
-    result = await hass.services.async_call(
-        "claude_agent", "run_task", {"task": "akku-planung"}, blocking=True, return_response=True
-    )
+    from unittest.mock import patch
+
+    hass.config.components.add("logbook")
+    with patch("homeassistant.components.logbook.async_log_entry") as log_entry:
+        result = await hass.services.async_call(
+            "claude_agent", "run_task", {"task": "akku-planung"}, blocking=True, return_response=True
+        )
+    messages = [c.args[2] for c in log_entry.call_args_list]
+    assert "Akku-Planung: Akku lädt morgen 1h aus dem Netz." in messages
+    assert log_entry.call_args_list[-1].kwargs["entity_id"] == "sensor.akku_planung_last_decision"
     assert result["status"] == "ok"
     assert result["summary"] == "Akku lädt morgen 1h aus dem Netz."
     assert len(result["planned"]) == 1
@@ -63,8 +70,24 @@ async def test_run_plans_battery_and_replaces_old_plan(
     # second request carries the tool result
     tool_result = msgs.requests[1]["messages"][-1]["content"][0]
     assert tool_result["type"] == "tool_result" and not tool_result["is_error"]
-    state = hass.states.get("sensor.akku_planung_last_run")
-    assert state.state == "ok"
+    state = hass.states.get("sensor.akku_planung_last_decision")
+    assert state.state == "Akku lädt morgen 1h aus dem Netz."
+    assert state.attributes["status"] == "ok"
+    # persisted history + activity sensor + calendar entry for the run
+    assert rt.history.runs[-1]["headline"] == "Akku lädt morgen 1h aus dem Netz."
+    activity = hass.states.get("sensor.claude_agent_last_activity")
+    assert activity.attributes["last_decision"] == "Akku lädt morgen 1h aus dem Netz."
+    assert activity.attributes["runs"][0]["planned"][0].startswith("Akku charge")
+    from homeassistant.util import dt as dt_util2
+    events = await hass.services.async_call(
+        "calendar", "get_events",
+        {"entity_id": "calendar.claude_agent_plan", "start_date_time": dt_util2.now() - timedelta(hours=1),
+         "end_date_time": dt_util2.now() + timedelta(hours=3)},
+        blocking=True, return_response=True,
+    )
+    summaries = [e["summary"] for e in events["calendar.claude_agent_plan"]["events"]]
+    assert "Claude: Akku lädt morgen 1h aus dem Netz." in summaries
+    assert "Akku charge" in summaries
 
 
 async def test_dry_run_plans_nothing(
@@ -161,7 +184,9 @@ async def test_crash_sets_error_status(
     result = await rt.async_run_task("Akku-Planung")
     assert result["status"] == "error"
     assert "kaputt" in result["error"]
-    assert hass.states.get("sensor.akku_planung_last_run").state == "error"
+    state = hass.states.get("sensor.akku_planung_last_decision")
+    assert state.state.startswith("Fehler: RuntimeError: kaputt")
+    assert state.attributes["status"] == "error"
     # lock released: a second run is possible
     result = await rt.async_run_task("Akku-Planung")
     assert result["status"] == "error"
@@ -214,3 +239,20 @@ async def test_mcp_tools_snake_case_fields(
     assert "ha_get_state" in names and "ha_call_service" not in names  # no write permission
     schema = next(t for t in msgs.requests[0]["tools"] if t["name"] == "ha_get_state")["input_schema"]
     assert schema["properties"]["entity_id"]["type"] == "string"
+
+
+
+async def test_history_survives_reload(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    entry = await _setup(hass, aioclient_mock)
+    rt = entry.runtime_data
+    client, _ = fake_client([response([text_block("**Entscheidung:** Kein Netzladen: Ersparnis 0,12 €\n\nDetails")], "end_turn")])
+    rt.client = client
+    result = await rt.async_run_task("Akku-Planung")
+    assert result["headline"] == "Kein Netzladen: Ersparnis 0,12 €"
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    rt2 = entry.runtime_data
+    assert rt2.history.runs[-1]["run_id"] == result["run_id"]
+    assert hass.states.get("sensor.akku_planung_last_decision").state == "Kein Netzladen: Ersparnis 0,12 €"

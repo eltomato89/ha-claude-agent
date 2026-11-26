@@ -56,6 +56,8 @@ MIN_FOLLOW_UP_MINUTES = 15
 
 AgentRunCallback = Callable[[str, str | None], Awaitable[Any]]
 NotifyCallback = Callable[[str, str], Awaitable[None]]
+LogCallback = Callable[[str, str | None], None]
+BATTERY_ENTITY = "select.claude_agent_akkumodus"
 
 
 class ScheduleError(HomeAssistantError):
@@ -88,12 +90,14 @@ class Scheduler:
         battery: BatteryController,
         run_agent: AgentRunCallback,
         notify: NotifyCallback,
+        log: LogCallback | None = None,
     ) -> None:
         self.hass = hass
         self._entry_id = entry_id
         self._battery = battery
         self._run_agent = run_agent
         self._notify = notify
+        self._log = log or (lambda message, entity_id=None: None)
         self._store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, f"{STORAGE_KEY}.{entry_id}"
         )
@@ -316,6 +320,16 @@ class Scheduler:
 
     # ------------------------------------------------------------------ internals
 
+    @staticmethod
+    def _entity_for(item: dict[str, Any]) -> str | None:
+        if item["kind"] == KIND_BATTERY:
+            return BATTERY_ENTITY
+        target = item.get("target") or {}
+        entity = target.get("entity_id")
+        if isinstance(entity, list):
+            entity = entity[0] if entity else None
+        return entity
+
     async def _resolve_battery_overlaps(self, new: dict[str, Any]) -> None:
         new_start = _parse_dt(new["start"], "start")
         new_end = _parse_dt(new["end"], "end")
@@ -381,6 +395,7 @@ class Scheduler:
         if not self.actions_enabled:
             item["status"] = STATUS_SKIPPED
             item["error"] = "actions disabled"
+            self._log(f"Übersprungen (Agent darf nicht handeln): {self.describe(item)}", self._entity_for(item))
             self._disarm(item_id)
             self._save()
             return
@@ -407,9 +422,13 @@ class Scheduler:
             item["error"] = str(err)
             self._disarm(item_id)
             self.hass.bus.async_fire(EVENT_ACTION_FAILED, {"entry_id": self._entry_id, **item})
+            self._log(f"Fehlgeschlagen: {self.describe(item)} – {err}", self._entity_for(item))
             await self._notify("Geplante Aktion fehlgeschlagen", f"{self.describe(item)}: {err}")
         else:
             self.hass.bus.async_fire(EVENT_ACTION_EXECUTED, {"entry_id": self._entry_id, **item})
+            verb = "Gestartet" if item["kind"] == KIND_BATTERY else "Ausgeführt"
+            reason = f" – {item['reason']}" if item.get("reason") else ""
+            self._log(f"{verb}: {self.describe(item)}{reason}", self._entity_for(item))
         self._save()
 
     async def _async_end(self, item_id: str) -> None:
@@ -421,6 +440,7 @@ class Scheduler:
             item["status"] = STATUS_DONE
             if self._battery.source == item_id:
                 await self._battery.async_set_mode(BATTERY_AUTO, None)
+            self._log(f"Beendet: {self.describe(item)} – Akku zurück an EVCC", BATTERY_ENTITY)
         elif item["status"] == STATUS_PENDING:
             item["status"] = STATUS_EXPIRED
         self._save()
@@ -438,6 +458,7 @@ class Scheduler:
             self._disarm(old_source)
             item["status"] = STATUS_OVERRIDDEN
             item["error"] = f"overridden ({mode}, {source or 'auto'})"
+            self._log(f"Übersteuert: {self.describe(item)} (jetzt {mode})", BATTERY_ENTITY)
             if source == SOURCE_MANUAL or source is None:
                 self.hass.async_create_task(
                     self._notify(
