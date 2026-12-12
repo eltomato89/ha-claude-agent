@@ -33,9 +33,10 @@ Agent-Plan / Automation / Dashboard / du
 
 ## Voraussetzungen
 
-1. Einen **Anthropic API-Key** von console.anthropic.com. Abgerechnet wird pro Token. Ein Claude-Abo funktioniert hier nicht.
-2. Das **ha-mcp** Add-on (github.com/homeassistant-ai/ha-mcp). Die URL steht im Add-on-Log, z.B. `http://homeassistant.local:9583/private_xxxx`. Behandle sie wie ein Passwort.
-3. **EVCC** muss im Netz erreichbar sein, z.B. `http://evcc.local:7070`. Ohne EVCC-URL wird der Akkumodus nur simuliert, gut zum Testen.
+1. **Home Assistant 2026.11 oder neuer.** Ab dieser Version nutzt Home Assistant `httpx2`, das das Anthropic-SDK ab Version 2 voraussetzt.
+2. Einen **Anthropic API-Key** von console.anthropic.com. Abgerechnet wird pro Token. Ein Claude-Abo funktioniert hier nicht.
+3. Das **ha-mcp** Add-on (github.com/homeassistant-ai/ha-mcp). Die URL steht im Add-on-Log, z.B. `http://homeassistant.local:9583/private_xxxx`. Behandle sie wie ein Passwort.
+4. **EVCC** muss im Netz erreichbar sein, z.B. `http://evcc.local:7070`. Ohne EVCC-URL wird der Akkumodus nur simuliert, gut zum Testen.
 
 ## Installation
 
@@ -166,3 +167,5 @@ Events: `claude_agent_run_finished`, `claude_agent_action_executed`, `claude_age
 pip install pytest-homeassistant-custom-component anthropic mcp hassil home-assistant-intents gazetteer-matcher
 pytest
 ```
+
+Hinweis: Solange `pytest-homeassistant-custom-component` noch auf Home Assistant 2026.10 (vor `httpx2`) steht, laufen die Tests nur mit `anthropic<1`. Die Integration selbst braucht auf Home Assistant 2026.11+ `anthropic>=2.3.0`.
