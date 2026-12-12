@@ -23,7 +23,8 @@ def _calls(mock: AiohttpClientMocker, method: str, path: str) -> int:
 
 
 async def _setup(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker):
-    for mode in ("charge", "hold", "normal"):
+    # EVCC's API names ("hold" is sent as "holddischarge" since EVCC 0.320)
+    for mode in ("charge", "holddischarge", "normal"):
         aioclient_mock.post(f"{EVCC}/api/batterymode/{mode}", text=mode)
     aioclient_mock.delete(f"{EVCC}/api/batterymode", text="ok")
     entry = make_entry(hass)
@@ -84,6 +85,9 @@ async def test_manual_override_ends_window(
     )
     await hass.async_block_till_done()
     assert rt.battery.mode == "hold"
+    assert _calls(aioclient_mock, "post", "/api/batterymode/holddischarge") == 1
+    assert _calls(aioclient_mock, "post", "/api/batterymode/hold") == 0
+    assert rt.battery.last_error is None
     await hass.services.async_call(
         "select", "select_option",
         {"entity_id": "select.claude_agent_akkumodus", "option": "auto"}, blocking=True,

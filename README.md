@@ -22,7 +22,7 @@ Agent-Plan / Automation / Dashboard / du
 ```
 
 - **`auto`**: Die Integration hält sich raus. EVCC macht alles selbst, auch die Entladesperre beim Schnellladen.
-- **`hold` / `charge` / `normal`**: Die Integration setzt EVCCs externen Modus. EVCC verwirft ihn nach 60 s, deshalb sendet die Integration ihn alle 30 s neu.
+- **`hold` / `charge` / `normal`**: Die Integration setzt EVCCs externen Modus. EVCC verwirft ihn nach 60 s, deshalb sendet die Integration ihn alle 30 s neu. `hold` (Entladesperre) wird an EVCC als `holddischarge` gesendet; so heißt der Modus seit EVCC 0.320.
 - **Fällt HA aus**, geht EVCC nach spätestens 60 s von selbst auf normal zurück.
 - **Eine manuelle Änderung** des Selects während eines geplanten Fensters gewinnt: Das Fenster endet, und du bekommst eine Benachrichtigung.
 - **Kill-Switch:** `switch.claude_agent_agent_darf_handeln` aus bedeutet: Geplante Aktionen werden übersprungen, der Akku geht zurück an EVCC und der Agent darf nichts mehr planen.
