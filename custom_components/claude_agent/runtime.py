@@ -136,6 +136,8 @@ class ClaudeAgentRuntime:
             self.log_event,
         )
         self.history = RunHistory(hass, entry.entry_id)
+        # Device id of the main "Claude Agent" device, set during entry setup.
+        self.main_device_id: str | None = None
         self.last_runs: dict[str, dict[str, Any]] = {}
         self._task_locks: dict[str, asyncio.Lock] = {}
         self._chats: dict[str, list[Any]] = {}

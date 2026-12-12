@@ -18,14 +18,14 @@ _LOGGER = logging.getLogger(__name__)
 
 
 def task_device(entry: ConfigEntry, sub: ConfigSubentry) -> DeviceInfo:
-    """Device per task."""
+    """Device per task, linked to the main device."""
     return DeviceInfo(
         identifiers={(DOMAIN, sub.subentry_id)},
         name=sub.title,
         manufacturer="Anthropic",
         model="Claude Agent Task",
         entry_type=DeviceEntryType.SERVICE,
-        via_device=(DOMAIN, entry.entry_id),
+        via_device_id=entry.runtime_data.main_device_id,
     )
 
 
