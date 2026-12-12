@@ -34,6 +34,11 @@ _LOGGER = logging.getLogger(__name__)
 SOURCE_MANUAL = "manual"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
 
+# Our mode names mapped to EVCC's API names where they differ. EVCC 0.320
+# renamed the external battery mode "hold" to "holddischarge" and rejects the
+# old name with HTTP 400.
+EVCC_MODE_NAMES: dict[str, str] = {"hold": "holddischarge"}
+
 
 class EvccError(Exception):
     """Raised when EVCC cannot be reached or rejects a request."""
@@ -131,7 +136,8 @@ class BatteryController:
             )
 
     async def _async_push(self) -> None:
-        await self._async_request("post", f"/api/batterymode/{self.mode}")
+        evcc_mode = EVCC_MODE_NAMES.get(self.mode, self.mode)
+        await self._async_request("post", f"/api/batterymode/{evcc_mode}")
 
     async def _async_release(self) -> None:
         await self._async_request("delete", "/api/batterymode")
