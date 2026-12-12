@@ -15,7 +15,7 @@ from homeassistant.core import (
     SupportsResponse,
 )
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
@@ -25,6 +25,7 @@ from .const import (
     SERVICE_CLEAR_BATTERY,
     SERVICE_RUN_TASK,
 )
+from .entity import main_device_info
 from .runtime import ClaudeAgentRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -141,6 +142,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ClaudeAgentConfigEntry) 
     except Exception as err:
         raise ConfigEntryNotReady(str(err)) from err
     entry.runtime_data = runtime
+    # Register the main device first: task and Assist devices link to it by its
+    # device id (via_device_id), which only exists once the device is registered.
+    runtime.main_device_id = (
+        dr.async_get(hass)
+        .async_get_or_create(config_entry_id=entry.entry_id, **main_device_info(entry))
+        .id
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload))
     return True

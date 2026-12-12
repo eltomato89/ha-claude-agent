@@ -10,6 +10,17 @@ from .const import DOMAIN
 from .runtime import ClaudeAgentRuntime
 
 
+def main_device_info(entry: ConfigEntry) -> DeviceInfo:
+    """The main 'Claude Agent' device; task and Assist devices hang off it."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, entry.entry_id)},
+        name="Claude Agent",
+        manufacturer="Anthropic",
+        model="Claude Agent",
+        entry_type=DeviceEntryType.SERVICE,
+    )
+
+
 class ClaudeAgentEntity(Entity):
     """Entity attached to the main Claude Agent device."""
 
@@ -20,10 +31,4 @@ class ClaudeAgentEntity(Entity):
         self._entry = entry
         self._attr_unique_id = f"{entry.entry_id}_{key}"
         self._attr_translation_key = key
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name="Claude Agent",
-            manufacturer="Anthropic",
-            model="Claude Agent",
-            entry_type=DeviceEntryType.SERVICE,
-        )
+        self._attr_device_info = main_device_info(entry)

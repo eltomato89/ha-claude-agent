@@ -43,7 +43,7 @@ class ClaudeConversationEntity(conversation.ConversationEntity):
             manufacturer="Anthropic",
             model="Claude Agent Assist",
             entry_type=DeviceEntryType.SERVICE,
-            via_device=(DOMAIN, entry.entry_id),
+            via_device_id=self.runtime.main_device_id,
         )
 
     @property
